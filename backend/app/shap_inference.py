@@ -189,6 +189,7 @@ def build_feature_vector(
         float(line_meta["rain_delay_multiplier"]),
         1.0 if line_meta["mode"] == "Metro" else 0.0,
         1.0 if line_meta["mode"] == "Light Rail" else 0.0,
+        1.0 if line_meta["mode"] == "Bus" else 0.0,
         float(hour_of_day),
         1.0 if (is_wkday and hour_of_day in (7, 8, 9)) else 0.0,
         1.0 if (is_wkday and hour_of_day in (16, 17, 18)) else 0.0,
@@ -240,15 +241,15 @@ def predict_transit_delay(
     raw_logit = clf_ensemble["init_value"] + sum(lr_c * _eval_tree(t, x) for t in clf_ensemble["trees"])
     delay_prob = 1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, raw_logit))))
 
-    expected_mins = round(max(0.2, raw_mins), 2)
-    p90_mins = round(max(expected_mins + 1.0, expected_mins + artifact.get("p90_residual_mins", 2.9)), 1)
+    expected_mins = round(max(0.05, raw_mins), 2)
+    p90_mins = round(max(expected_mins + 0.5, expected_mins + artifact.get("p90_residual_mins", 1.8)), 1)
     delay_prob_pct = round(delay_prob * 100.0, 1)
 
-    if delay_prob_pct >= 65 or expected_mins >= 7.5:
+    if delay_prob_pct >= 55 or expected_mins >= 6.0:
         risk_tier = "Severe"
-    elif delay_prob_pct >= 40 or expected_mins >= 4.5:
+    elif delay_prob_pct >= 30 or expected_mins >= 3.5:
         risk_tier = "High"
-    elif delay_prob_pct >= 18 or expected_mins >= 2.2:
+    elif delay_prob_pct >= 12 or expected_mins >= 1.5:
         risk_tier = "Moderate"
     else:
         risk_tier = "Low"
@@ -258,11 +259,12 @@ def predict_transit_delay(
         f"{line_meta['line_code']} ({line_meta['avg_peak_delay_mins']}m base)",
         f"{line_meta['rain_delay_multiplier']}x sensitivity",
         "Automated Metro" if line_meta["mode"] == "Metro" else "Non-Metro",
-        "Light Rail" if line_meta["mode"] == "Light Rail" else "Heavy Rail/Metro",
+        "Light Rail" if line_meta["mode"] == "Light Rail" else "Non-Light Rail",
+        "Sydney Bus" if line_meta["mode"] == "Bus" else "Rail/Metro/LR",
         f"{hour_of_day:02d}:00",
-        "Yes (AM Peak)" if x[5] > 0.5 else "No",
-        "Yes (PM Peak)" if x[6] > 0.5 else "No",
-        "Holiday / Weekend" if x[7] > 0.5 else f"Weekday ({day_names[day_of_week % 7]})",
+        "Yes (AM Peak)" if x[6] > 0.5 else "No",
+        "Yes (PM Peak)" if x[7] > 0.5 else "No",
+        "Holiday / Weekend" if x[8] > 0.5 else f"Weekday ({day_names[day_of_week % 7]})",
         f"{rainfall_mm:.1f} mm/hr",
         f"{wind_kmh:.0f} km/h",
         f"{temp_c:.1f} °C",
