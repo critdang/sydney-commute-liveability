@@ -20,3 +20,12 @@ dbt/logs/
 
 # Vercel
 .vercel/
+
+# Large raw datasets & real stream caches (stored in Google Drive Data Lake)
+data_pipeline/raw_cache/
+ml/data/transit_delays_real_stream.csv
+ml/data/transit_delays_training.csv
+*.csv.gz
+*.jsonl.gz
+*.pb
+*.xlsx

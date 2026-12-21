@@ -1,115 +1,113 @@
 """
-Transport for NSW (TfNSW) Open Data GTFS-Realtime v2 Connector.
+Live Transport for NSW (TfNSW) Open Data GTFS-Realtime v2/v1 Connector.
 
-Endpoints:
-- Sydney Trains: https://api.transport.nsw.gov.au/v2/gtfs/realtime/sydneytrains
-- Sydney Metro:  https://api.transport.nsw.gov.au/v2/gtfs/realtime/metro
-- Light Rail:    https://api.transport.nsw.gov.au/v2/gtfs/realtime/lightrail/cbdandsoutheast
+Fetches real live protobuf feeds for:
+- Sydney Trains (T1–T9)
+- Sydney Metro (M1)
+- Light Rail CBD & SE (L2, L3) [v1]
+- Light Rail Inner West (L1) [v2]
+- Sydney Metropolitan Buses (BUS) [v1]
+- NSW Active Service Alerts [v2]
 
-Set TFNSW_API_KEY in environment (GitHub Secrets / Vercel Env) to switch from
-calibrated open-data snapshots to live GTFS-Realtime protobuf ingestion.
+No synthetic or random delay generation.
 """
 
 from __future__ import annotations
 
-import os
-import random
 from datetime import datetime, timezone
 from typing import Any
 
 import httpx
 
-from data_pipeline.sydney_reference_data import TRANSIT_LINES
-
-TFNSW_ENDPOINTS = {
-    "sydneytrains": "https://api.transport.nsw.gov.au/v2/gtfs/realtime/sydneytrains",
-    "metro": "https://api.transport.nsw.gov.au/v2/gtfs/realtime/metro",
-    "lightrail_cbd": "https://api.transport.nsw.gov.au/v2/gtfs/realtime/lightrail/cbdandsoutheast",
-}
-
-
-def _parse_gtfs_rt_protobuf(raw_bytes: bytes, feed_name: str) -> list[dict[str, Any]]:
-    """Decode GTFS-Realtime FeedMessage protobuf when google.transit is installed."""
-    try:
-        from google.transit import gtfs_realtime_pb2  # type: ignore
-    except ImportError:
-        return []
-
-    feed = gtfs_realtime_pb2.FeedMessage()
-    feed.ParseFromString(raw_bytes)
-    now_iso = datetime.now(timezone.utc).isoformat()
-    records: list[dict[str, Any]] = []
-
-    for entity in feed.entity[:250]:
-        if not entity.HasField("trip_update"):
-            continue
-        tu = entity.trip_update
-        trip = tu.trip
-        route_id = trip.route_id or feed_name
-        line_code = _infer_line_code(route_id, feed_name)
-        for stu in tu.stop_time_update[:2]:
-            delay_sec = 0
-            if stu.HasField("departure") and stu.departure.delay:
-                delay_sec = int(stu.departure.delay)
-            elif stu.HasField("arrival") and stu.arrival.delay:
-                delay_sec = int(stu.arrival.delay)
-            records.append({
-                "trip_id": trip.trip_id or entity.id,
-                "route_id": route_id,
-                "line_code": line_code,
-                "stop_id": stu.stop_id or "200060",
-                "stop_name": f"Stop {stu.stop_id or 'Central'}",
-                "scheduled_departure": now_iso,
-                "delay_seconds": max(0, delay_sec),
-                "is_cancelled": trip.schedule_relationship == 3,
-                "source_feed": f"tfnsw_live_{feed_name}",
-            })
-    return records
+from backend.app.gtfs_rt_decoder import (
+    TFNSW_ALERTS_ENDPOINT,
+    TFNSW_RT_ENDPOINTS,
+    decode_service_alerts,
+    decode_trip_updates,
+    normalize_tfnsw_api_key,
+)
 
 
-def _infer_line_code(route_id: str, feed_name: str) -> str:
-    upper = route_id.upper()
-    if feed_name == "metro" or "M1" in upper or "SMNW" in upper:
-        return "M1"
-    for code in ("T1", "T2", "T3", "T4", "T5", "T7", "T8", "T9", "L1", "L2", "L3"):
-        if code in upper:
-            return code
-    return "L2" if "lightrail" in feed_name else "T1"
+def fetch_tfnsw_gtfs_rt(
+    api_key: str | None = None,
+    include_buses: bool = True,
+    max_bus_entities: int = 2500,
+    max_stops_per_trip: int = 6,
+    save_raw_dir: str | None = None,
+) -> dict[str, Any]:
+    """Fetch & decode real live TfNSW GTFS-Realtime trip updates and service alerts."""
+    key = normalize_tfnsw_api_key(api_key)
+    if not key:
+        raise RuntimeError(
+            "TFNSW_API_KEY is not configured. Set TFNSW_API_KEY to stream real TfNSW GTFS-Realtime data."
+        )
 
+    headers = {
+        "Authorization": f"apikey {key}",
+        "Accept": "application/x-google-protobuf, application/octet-stream",
+    }
 
-def fetch_tfnsw_gtfs_rt(api_key: str | None = None) -> tuple[list[dict[str, Any]], str]:
-    """Fetch live TfNSW GTFS-RT trip updates, falling back cleanly if key is absent."""
-    key = api_key or os.getenv("TFNSW_API_KEY", "").strip()
-    if key:
-        headers = {"Authorization": f"apikey {key}", "Accept": "application/x-google-protobuf"}
-        live_rows: list[dict[str, Any]] = []
-        with httpx.Client(timeout=15.0) as client:
-            for feed_name, url in TFNSW_ENDPOINTS.items():
-                try:
-                    resp = client.get(url, headers=headers)
-                    if resp.status_code == 200 and resp.content:
-                        live_rows.extend(_parse_gtfs_rt_protobuf(resp.content, feed_name))
-                except httpx.HTTPError:
-                    continue
-        if live_rows:
-            return live_rows, "tfnsw_live_gtfs_rt"
+    all_updates: list[dict[str, Any]] = []
+    feed_stats: dict[str, dict[str, Any]] = {}
+    raw_saved: list[dict[str, Any]] = []
+    latest_feed_ts = 0
 
-    # Calibrated fallback snapshot when TFNSW_API_KEY is not configured
-    rng = random.Random()
-    now_iso = datetime.now(timezone.utc).isoformat()
-    fallback_rows: list[dict[str, Any]] = []
-    for line in TRANSIT_LINES:
-        for idx in range(5):
-            delay_secs = int(max(0, rng.gauss(line["avg_peak_delay_mins"] * 60, 95)))
-            fallback_rows.append({
-                "trip_id": f"SYD_{line['line_code']}_{int(datetime.now(timezone.utc).timestamp())}_{idx}",
-                "route_id": f"SYD_{line['line_code']}",
-                "line_code": line["line_code"],
-                "stop_id": f"2000{10 + idx}",
-                "stop_name": line["corridor"].split("->")[0].strip(),
-                "scheduled_departure": now_iso,
-                "delay_seconds": delay_secs,
-                "is_cancelled": delay_secs > 1500,
-                "source_feed": "tfnsw_gtfs_rt_v2_calibrated",
-            })
-    return fallback_rows, "calibrated_open_data"
+    with httpx.Client(timeout=25.0) as client:
+        for feed_name, url in TFNSW_RT_ENDPOINTS.items():
+            if feed_name == "buses" and not include_buses:
+                continue
+            resp = client.get(url, headers=headers)
+            resp.raise_for_status()
+            raw_bytes = resp.content
+            if save_raw_dir:
+                from pathlib import Path
+
+                out_dir = Path(save_raw_dir)
+                out_dir.mkdir(parents=True, exist_ok=True)
+                stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+                pb_path = out_dir / f"tfnsw_{feed_name}_{stamp}.pb"
+                pb_path.write_bytes(raw_bytes)
+                raw_saved.append({"feed": feed_name, "path": str(pb_path), "size_bytes": len(raw_bytes)})
+
+            cap = max_bus_entities if feed_name == "buses" else None
+            feed_ts, rows = decode_trip_updates(
+                raw_bytes,
+                feed_name=feed_name,
+                max_entities=cap,
+                max_stops_per_trip=max_stops_per_trip if feed_name != "buses" else 12,
+            )
+            latest_feed_ts = max(latest_feed_ts, feed_ts)
+            all_updates.extend(rows)
+            feed_stats[feed_name] = {
+                "bytes": len(raw_bytes),
+                "feed_ts": feed_ts,
+                "observations": len(rows),
+                "delayed_5m": sum(1 for r in rows if r["delay_mins"] >= 5.0),
+            }
+
+        # Fetch live service alerts
+        alerts_resp = client.get(TFNSW_ALERTS_ENDPOINT, headers=headers)
+        alerts_resp.raise_for_status()
+        alerts_raw = alerts_resp.content
+        alerts_ts, alerts = decode_service_alerts(alerts_raw, max_alerts=250)
+        latest_feed_ts = max(latest_feed_ts, alerts_ts)
+
+        if save_raw_dir:
+            from pathlib import Path
+
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+            al_path = Path(save_raw_dir) / f"tfnsw_alerts_{stamp}.pb"
+            al_path.write_bytes(alerts_raw)
+            raw_saved.append({"feed": "alerts", "path": str(al_path), "size_bytes": len(alerts_raw)})
+
+    return {
+        "source_mode": "tfnsw_gtfs_rt_live",
+        "feed_timestamp": latest_feed_ts,
+        "feed_timestamp_iso": datetime.fromtimestamp(latest_feed_ts, tz=timezone.utc).isoformat()
+        if latest_feed_ts
+        else datetime.now(timezone.utc).isoformat(),
+        "trip_updates": all_updates,
+        "alerts": alerts,
+        "feed_stats": feed_stats,
+        "raw_saved": raw_saved,
+    }
