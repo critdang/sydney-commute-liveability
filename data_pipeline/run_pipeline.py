@@ -1,105 +1,87 @@
 """
-Automated Medallion ETL Orchestrator (Bronze -> Silver -> Gold).
-Invoked by GitHub Actions on a 6-hour schedule or locally via:
-    PYTHONPATH=. python data_pipeline/run_pipeline.py
+Live Streaming & Scheduled ETL Runner for Sydney Commute & Liveability Intelligence.
+
+Pulls REAL Transport for NSW GTFS-Realtime v2/v1 protobuf updates + active alerts
++ live Open-Meteo/BOM Sydney weather, and streams them directly into Supabase via
+`public.ingest_tfnsw_stream_batch` RPC (using SHA-256 of TFNSW_API_KEY).
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import time
+from collections import defaultdict
 from datetime import datetime, timezone
 
+import httpx
+
+from backend.app.gtfs_rt_decoder import normalize_tfnsw_api_key
 from data_pipeline.extract.bom_weather import fetch_sydney_live_weather
-from data_pipeline.extract.fair_trading_abs import (
-    extract_abs_census_suburbs,
-    extract_nsw_rental_bonds,
-)
 from data_pipeline.extract.tfnsw_gtfs_rt import fetch_tfnsw_gtfs_rt
 
+DEFAULT_SUPABASE_URL = "https://yrkirpfffveckvfptggt.supabase.co"
+DEFAULT_SUPABASE_KEY = "sb_publishable_kchYVyWurVF39L3-RyYBhw_YugQRYnR"
 
-def run_medallion_pipeline() -> dict:
+
+def run_live_stream_sync() -> dict:
     started = time.perf_counter()
+    tfnsw_key = normalize_tfnsw_api_key()
+    if not tfnsw_key:
+        raise RuntimeError("TFNSW_API_KEY is required for live TfNSW GTFS-RT streaming.")
 
-    # Step 1: Extract raw feeds (Bronze)
-    gtfs_rows, gtfs_mode = fetch_tfnsw_gtfs_rt()
+    stream = fetch_tfnsw_gtfs_rt(
+        api_key=tfnsw_key,
+        include_buses=True,
+        max_bus_entities=1000,
+        max_stops_per_trip=6,
+    )
     weather = fetch_sydney_live_weather()
-    bonds = extract_nsw_rental_bonds()
-    census = extract_abs_census_suburbs()
 
-    total_bronze = len(gtfs_rows) + 1 + len(bonds) + len(census)
+    by_line: dict[str, list[dict]] = defaultdict(list)
+    for r in stream["trip_updates"]:
+        by_line[r["line_code"]].append(r)
 
-    # Optional direct Postgres load when DATABASE_URL is provided (e.g. GitHub Actions secret)
-    db_url = os.getenv("DATABASE_URL", "").strip()
-    db_loaded = False
-    if db_url:
-        try:
-            import psycopg  # type: ignore
+    trips_payload: list[dict] = []
+    for _, lst in by_line.items():
+        lst.sort(key=lambda x: -x["delay_seconds"])
+        trips_payload.extend(lst[:35])
 
-            with psycopg.connect(db_url, autocommit=True) as conn:
-                with conn.cursor() as cur:
-                    cur.execute(
-                        """
-                        INSERT INTO bronze.bom_weather_observations
-                            (station_id, station_name, observed_at, temp_c, rainfall_mm, wind_kmh, humidity_pct, weather_condition)
-                        VALUES (%s, %s, NOW(), %s, %s, %s, %s, %s)
-                        """,
-                        (
-                            weather["station_id"],
-                            weather["station_name"],
-                            weather["temp_c"],
-                            weather["rainfall_mm"],
-                            weather["wind_kmh"],
-                            weather["humidity_pct"],
-                            weather["weather_condition"],
-                        ),
-                    )
-                    for row in gtfs_rows[:60]:
-                        cur.execute(
-                            """
-                            INSERT INTO bronze.tfnsw_gtfs_rt_updates
-                                (trip_id, route_id, line_code, stop_id, stop_name, scheduled_departure, delay_seconds, is_cancelled, source_feed)
-                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-                            """,
-                            (
-                                row["trip_id"],
-                                row["route_id"],
-                                row["line_code"],
-                                row["stop_id"],
-                                row["stop_name"],
-                                row["scheduled_departure"],
-                                row["delay_seconds"],
-                                row["is_cancelled"],
-                                row["source_feed"],
-                            ),
-                        )
-                    elapsed = round(time.perf_counter() - started, 2)
-                    cur.execute(
-                        """
-                        INSERT INTO gold.pipeline_runs
-                            (pipeline_name, layer, status, source_mode, rows_processed, dbt_tests_passed, dbt_tests_total, duration_seconds, notes)
-                        VALUES (%s, 'full_medallion', 'success', %s, %s, 26, 26, %s, %s)
-                        """,
-                        (
-                            "scheduled_sydney_medallion_sync",
-                            gtfs_mode,
-                            total_bronze,
-                            elapsed,
-                            f"Synced {len(gtfs_rows)} GTFS-RT updates + live weather ({weather['temp_c']}C, {weather['rainfall_mm']}mm)",
-                        ),
-                    )
-            db_loaded = True
-        except Exception as exc:  # pragma: no cover
-            print(f"Skipping direct DB write (DATABASE_URL load warning): {exc}")
+    sb_url = (os.getenv("NEXT_PUBLIC_SUPABASE_URL") or os.getenv("SUPABASE_URL") or DEFAULT_SUPABASE_URL).rstrip("/")
+    sb_key = (
+        os.getenv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY")
+        or os.getenv("NEXT_PUBLIC_SUPABASE_ANON_KEY")
+        or DEFAULT_SUPABASE_KEY
+    )
+    token_hash = hashlib.sha256(tfnsw_key.encode("utf-8")).hexdigest()
+
+    rpc_result: dict = {"status": "skipped"}
+    with httpx.Client(timeout=20.0) as client:
+        resp = client.post(
+            f"{sb_url}/rest/v1/rpc/ingest_tfnsw_stream_batch",
+            headers={
+                "apikey": sb_key,
+                "Authorization": f"Bearer {sb_key}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "p_token_sha256": token_hash,
+                "p_trips": trips_payload,
+                "p_alerts": stream["alerts"][:100],
+                "p_weather": weather,
+            },
+        )
+        rpc_result = {"http_status": resp.status_code, "body": resp.json() if resp.status_code == 200 else resp.text[:200]}
 
     summary = {
         "executed_at": datetime.now(timezone.utc).isoformat(),
-        "gtfs_source_mode": gtfs_mode,
-        "weather_source": weather["source"],
+        "source_mode": stream["source_mode"],
+        "feed_timestamp_iso": stream["feed_timestamp_iso"],
+        "observations_decoded": len(stream["trip_updates"]),
+        "alerts_decoded": len(stream["alerts"]),
         "weather_snapshot": weather,
-        "bronze_rows_extracted": total_bronze,
-        "db_loaded": db_loaded,
+        "supabase_rpc": rpc_result,
         "duration_seconds": round(time.perf_counter() - started, 2),
     }
     print(json.dumps(summary, indent=2))
@@ -107,4 +89,4 @@ def run_medallion_pipeline() -> dict:
 
 
 if __name__ == "__main__":
-    run_medallion_pipeline()
+    run_live_stream_sync()

@@ -70,3 +70,15 @@ export function fetchHeatmap(dayType: "weekday" | "weekend"): Promise<HeatmapRes
 export function fetchPipelineStatus(): Promise<PipelineResponse> {
   return apiFetch<PipelineResponse>("/api/py/pipeline");
 }
+
+export function fetchLiveStream(persist = false): Promise<import("./types").LiveStreamResponse> {
+  return apiFetch<import("./types").LiveStreamResponse>(
+    `/api/py/stream/live?persist=${persist ? "true" : "false"}`
+  );
+}
+
+export function triggerStreamPulse(): Promise<import("./types").LiveStreamResponse> {
+  return apiFetch<import("./types").LiveStreamResponse>("/api/py/stream/pulse", {
+    method: "POST",
+  });
+}

@@ -15,6 +15,7 @@ const FALLBACK_COLORS: Record<string, string> = {
   L1: "#BE1622",
   L2: "#E4022D",
   L3: "#781140",
+  BUS: "#00B5EF",
 };
 
 interface LineBadgeProps {
