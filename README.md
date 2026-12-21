@@ -46,6 +46,13 @@ Open-Meteo Hourly Weather ───┘             ├─► silver (56 PostGIS 
 
 ---
 
+## Automated 24/7 Streaming & CI/CD
+
+- **Hourly GitHub Actions Sync** ([`.github/workflows/medallion_pipeline.yml`](.github/workflows/medallion_pipeline.yml)): Runs on `cron: '0 * * * *'` and `workflow_dispatch` using repository secrets (`TFNSW_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`) to decode live TfNSW GTFS-RT feeds + Sydney weather and persist directly into Supabase via `public.ingest_tfnsw_stream_batch`.
+- **On-Demand Live Pulse**: Users can also trigger immediate ingestion from the **Live GTFS-RT Stream** tab (`POST /api/py/stream/pulse`) on the live Vercel deployment.
+
+---
+
 ## Git Workflow
 
 All real-data & streaming upgrades were developed and merged using `--no-ff` feature branches into `main`:
@@ -54,3 +61,4 @@ All real-data & streaming upgrades were developed and merged using `--no-ff` fea
 - `feat/supabase-clean-real-medallion-and-ml`
 - `feat/fastapi-and-nextjs-live-streaming-ui`
 - `chore/ci-streaming-workflow-and-docs`
+- `docs/ci-streaming-automation`
