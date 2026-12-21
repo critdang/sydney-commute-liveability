@@ -25,7 +25,7 @@ import httpx
 
 from backend.app.gtfs_rt_decoder import normalize_tfnsw_api_key
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 RAW_DIR = ROOT / "data_pipeline" / "raw_cache"
 STOPS_LOOKUP_OUT = ROOT / "backend" / "app" / "model_artifacts" / "gtfs_stops_lookup.json"
 

@@ -1,0 +1,122 @@
+{
+  "generated_at": "2026-12-21T05:54:12.433362+00:00",
+  "root_folder_name": "Sydney-Commute-Liveability-Data-Lake",
+  "root_folder_id": "1716-rdJuTRDJn3b96TYLZpO9c25V8bES",
+  "root_folder_url": "https://drive.google.com/drive/folders/1716-rdJuTRDJn3b96TYLZpO9c25V8bES",
+  "subfolders": {
+    "01_bronze_tfnsw_realtime": "1L3lW-msbkbYfQxqti-ZSVCVKmQURtQt9",
+    "02_bronze_nsw_fair_trading": "1HC_Rd8qc-kVKdbM7LM6dON25UQWb3mX-",
+    "03_bronze_abs_census_weather": "1xR-QNibZ-4FnSgTsSZKcvDz9yxo4Qgpc",
+    "04_gold_ml_training": "1MDO3sZNg8NUO0-F4qPeuPDNY-mzcxOof"
+  },
+  "files": [
+    {
+      "file_id": "1bsqw9u-QCAay9Zr15GpkubSQS1kHs5mB",
+      "file_name": "tfnsw_gtfs_rt_real_stream.jsonl.gz",
+      "layer": "bronze",
+      "source_agency": "Transport for NSW GTFS-RT v2/v1 (Live Stream)",
+      "row_count": 21344,
+      "size_bytes": 315195,
+      "drive_url": "https://drive.google.com/file/d/1bsqw9u-QCAay9Zr15GpkubSQS1kHs5mB/view"
+    },
+    {
+      "file_id": "1KsBfw-U4rbwlewq-Eng3qEXnOoX_wZ4e",
+      "file_name": "tfnsw_gtfs_schedule_sydneytrains.zip",
+      "layer": "bronze",
+      "source_agency": "Transport for NSW GTFS Static Schedule",
+      "row_count": 1273,
+      "size_bytes": 12778232,
+      "drive_url": "https://drive.google.com/file/d/1KsBfw-U4rbwlewq-Eng3qEXnOoX_wZ4e/view"
+    },
+    {
+      "file_id": "1CFPEp_q95WUKpLPDNL8o26VlS_KwZDO6",
+      "file_name": "tfnsw_gtfs_schedule_metro.zip",
+      "layer": "bronze",
+      "source_agency": "Transport for NSW GTFS Static Schedule",
+      "row_count": 1273,
+      "size_bytes": 3385624,
+      "drive_url": "https://drive.google.com/file/d/1CFPEp_q95WUKpLPDNL8o26VlS_KwZDO6/view"
+    },
+    {
+      "file_id": "1Jd4OQV-dVYnsJH5-eD0oG5DtsPFXMTsn",
+      "file_name": "nsw_fairtrading_bonds_2026-11.xlsx",
+      "layer": "bronze",
+      "source_agency": "NSW Fair Trading Rental Bonds (Official XLSX)",
+      "row_count": 24173,
+      "size_bytes": 654215,
+      "drive_url": "https://drive.google.com/file/d/1Jd4OQV-dVYnsJH5-eD0oG5DtsPFXMTsn/view"
+    },
+    {
+      "file_id": "19qX3wmzpqaV84gsaxnMjZCN2EUKiJFWU",
+      "file_name": "nsw_fairtrading_bonds_2026-10.xlsx",
+      "layer": "bronze",
+      "source_agency": "NSW Fair Trading Rental Bonds (Official XLSX)",
+      "row_count": 24487,
+      "size_bytes": 666524,
+      "drive_url": "https://drive.google.com/file/d/19qX3wmzpqaV84gsaxnMjZCN2EUKiJFWU/view"
+    },
+    {
+      "file_id": "1vqp-RhYxdQpKX90ZUrz6iFB7lpf1L5En",
+      "file_name": "nsw_fairtrading_bonds_2026-09.xlsx",
+      "layer": "bronze",
+      "source_agency": "NSW Fair Trading Rental Bonds (Official XLSX)",
+      "row_count": 26448,
+      "size_bytes": 715284,
+      "drive_url": "https://drive.google.com/file/d/1vqp-RhYxdQpKX90ZUrz6iFB7lpf1L5En/view"
+    },
+    {
+      "file_id": "14XVtOXUe6EyJatI26n-BW8A4ocgsCLX4",
+      "file_name": "nsw_fairtrading_bonds_2025-11.xlsx",
+      "layer": "bronze",
+      "source_agency": "NSW Fair Trading Rental Bonds (Official XLSX)",
+      "row_count": 23179,
+      "size_bytes": 636734,
+      "drive_url": "https://drive.google.com/file/d/14XVtOXUe6EyJatI26n-BW8A4ocgsCLX4/view"
+    },
+    {
+      "file_id": "1jXeE_1UD5PDuR__2L87ojrbsULyRgM8U",
+      "file_name": "nsw_fairtrading_bonds_2026_real.csv.gz",
+      "layer": "silver",
+      "source_agency": "NSW Fair Trading Consolidated Sep-Nov 2026",
+      "row_count": 75108,
+      "size_bytes": 283897,
+      "drive_url": "https://drive.google.com/file/d/1jXeE_1UD5PDuR__2L87ojrbsULyRgM8U/view"
+    },
+    {
+      "file_id": "1IDF8NylJ5g3XW8IR5JwwVPLADoViQyYz",
+      "file_name": "abs_2021_census_seifa_sydney.csv",
+      "layer": "bronze",
+      "source_agency": "ABS 2021 Census & SEIFA (SDMX REST API)",
+      "row_count": 50,
+      "size_bytes": 2216,
+      "drive_url": "https://drive.google.com/file/d/1IDF8NylJ5g3XW8IR5JwwVPLADoViQyYz/view"
+    },
+    {
+      "file_id": "1FgXYnKwrmt4gedwDWq4LCbyC7SlDUMIG",
+      "file_name": "sydney_hourly_weather_real.csv",
+      "layer": "bronze",
+      "source_agency": "Open-Meteo / Sydney Observatory Hill",
+      "row_count": 168,
+      "size_bytes": 10781,
+      "drive_url": "https://drive.google.com/file/d/1FgXYnKwrmt4gedwDWq4LCbyC7SlDUMIG/view"
+    },
+    {
+      "file_id": "1M9ELP8SZLIBYKlGCjwdSRqRRSlsQsP69",
+      "file_name": "transit_delays_real_stream.csv",
+      "layer": "gold",
+      "source_agency": "TfNSW GTFS-RT + Real Weather ML Dataset",
+      "row_count": 21344,
+      "size_bytes": 1235319,
+      "drive_url": "https://drive.google.com/file/d/1M9ELP8SZLIBYKlGCjwdSRqRRSlsQsP69/view"
+    }
+  ],
+  "summary": {
+    "tfnsw_real_observations": 21344,
+    "tfnsw_live_alerts": 250,
+    "nsw_fairtrading_bonds_2026": 75108,
+    "nsw_fairtrading_bonds_yoy": 23179,
+    "abs_postcodes_loaded": 50,
+    "weather_hourly_rows": 168,
+    "gtfs_schedule_pairs_matched": 72
+  }
+}
