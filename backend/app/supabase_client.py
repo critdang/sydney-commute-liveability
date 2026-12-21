@@ -85,6 +85,8 @@ async def fetch_view(view_name: str, query_params: dict[str, str] | None = None)
         "v_suburb_workplace_commutes": snap.get("commutes", []),
         "v_liveability_mart": snap.get("liveability_mart", []),
         "v_line_hourly_heatmap": snap.get("heatmap", []),
+        "v_service_alerts": snap.get("service_alerts", []),
+        "v_data_lake_files": snap.get("data_lake_files", []),
     }
     rows = mapping.get(view_name, [])
     if view_name == "v_suburb_workplace_commutes" and query_params and "workplace_id" in query_params:

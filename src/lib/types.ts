@@ -10,7 +10,7 @@ export interface Workplace {
 export interface TransitLine {
   line_code: string;
   line_name: string;
-  mode: "Train" | "Metro" | "Light Rail";
+  mode: "Train" | "Metro" | "Light Rail" | "Bus";
   color_hex: string;
   corridor: string;
   peak_headway_mins: number;
@@ -201,8 +201,82 @@ export interface HeatmapResponse {
   suburb_efficiency: SuburbEfficiencyRow[];
 }
 
+export interface DataLakeFile {
+  file_id: string;
+  file_name: string;
+  layer: string;
+  source_agency: string;
+  row_count: number;
+  size_bytes: number;
+  drive_url: string;
+  uploaded_at?: string;
+}
+
+export interface ServiceAlert {
+  alert_id: string;
+  line_code: string;
+  route_ids: string[];
+  header_text: string;
+  effect: string;
+  ingested_at?: string;
+}
+
+export interface LiveStreamLineCard {
+  line_code: string;
+  line_name: string;
+  mode: string;
+  color_hex: string;
+  active_trips: number;
+  observations: number;
+  avg_delay_mins: number;
+  max_delay_mins: number;
+  on_time_pct: number;
+  delayed_5m_count: number;
+}
+
+export interface LiveDelayedTrip {
+  trip_id: string;
+  route_id: string;
+  line_code: string;
+  color_hex: string;
+  stop_name: string;
+  delay_mins: number;
+  is_cancelled: boolean;
+  status: string;
+  scheduled_sydney: string;
+}
+
+export interface LiveStreamResponse {
+  source: string;
+  cached: boolean;
+  streaming_live: boolean;
+  feed_timestamp_sydney: string;
+  feed_errors?: string[];
+  summary: {
+    active_observations: number;
+    active_trips: number;
+    network_on_time_pct: number;
+    max_delay_mins: number;
+    active_alerts: number;
+  };
+  lines: LiveStreamLineCard[];
+  top_delayed_trips: LiveDelayedTrip[];
+  alerts: ServiceAlert[];
+  persistence: {
+    persisted: boolean;
+    trips_inserted?: number;
+    alerts_upserted?: number;
+    reason?: string;
+    error?: string;
+  };
+}
+
 export interface PipelineResponse {
   data_source: string;
+  data_provenance?: string;
+  gdrive_root_url?: string;
+  data_lake_files?: DataLakeFile[];
+  service_alerts?: ServiceAlert[];
   medallion_layers: {
     layer: string;
     schema: string;
