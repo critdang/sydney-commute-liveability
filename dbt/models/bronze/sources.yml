@@ -1,0 +1,15 @@
+version: 2
+
+sources:
+  - name: bronze
+    schema: bronze
+    description: "Raw ingested open data feeds for Greater Sydney transit, rental bonds, census, and BOM weather."
+    tables:
+      - name: tfnsw_gtfs_rt_updates
+        description: "Raw Transport for NSW GTFS-Realtime v2 trip delay updates."
+      - name: nsw_rental_bonds
+        description: "NSW Fair Trading quarterly median weekly rental bond lodgements."
+      - name: abs_census_suburbs
+        description: "ABS 2021 Census SAL suburb demographics and SEIFA IRSAD index."
+      - name: bom_weather_observations
+        description: "Bureau of Meteorology Sydney Observatory Hill weather observations."

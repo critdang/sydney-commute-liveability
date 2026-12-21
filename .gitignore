@@ -1,0 +1,22 @@
+# Dependencies & Virtual Environments
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+
+# Next.js
+.next/
+out/
+
+# Environment & Local Secrets
+.env
+.env.local
+.env*.local
+
+# dbt
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
+
+# Vercel
+.vercel/

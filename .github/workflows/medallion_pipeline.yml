@@ -1,0 +1,40 @@
+name: Sydney Medallion Data & ML Pipeline
+
+on:
+  schedule:
+    # Runs every 6 hours (AEST/AEDT peak & off-peak sync)
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+jobs:
+  medallion-etl-and-ml:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install pipeline & ML dependencies
+        run: |
+          pip install --upgrade pip
+          pip install httpx pydantic scikit-learn numpy pandas psycopg[binary]
+
+      - name: Bronze Ingestion (TfNSW GTFS-RT + BOM Weather + Fair Trading + ABS)
+        env:
+          TFNSW_API_KEY: ${{ secrets.TFNSW_API_KEY }}
+          DATABASE_URL: ${{ secrets.SUPABASE_DATABASE_URL }}
+        run: |
+          PYTHONPATH=. python data_pipeline/run_pipeline.py
+
+      - name: Retrain GBDT Delay Predictor & Export TreeSHAP Ensemble
+        run: |
+          PYTHONPATH=. python data_pipeline/generate_seed_sql.py
+          PYTHONPATH=. python ml/train_delay_model.py
+
+      - name: Verify Model Artifact & Schema Integrity
+        run: |
+          python -c "import json; m=json.load(open('backend/app/model_artifacts/delay_model.json')); assert m['classifier']['metrics']['roc_auc'] > 0.85; print('Verified GBDT ROC-AUC:', m['classifier']['metrics']['roc_auc'])"

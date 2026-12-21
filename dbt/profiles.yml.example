@@ -1,0 +1,13 @@
+sydney_supabase:
+  target: prod
+  outputs:
+    prod:
+      type: postgres
+      host: "{{ env_var('SUPABASE_DB_HOST', 'db.yrkirpfffveckvfptggt.supabase.co') }}"
+      user: "{{ env_var('SUPABASE_DB_USER', 'postgres') }}"
+      password: "{{ env_var('SUPABASE_DB_PASSWORD') }}"
+      port: 5432
+      dbname: postgres
+      schema: gold
+      threads: 4
+      sslmode: require

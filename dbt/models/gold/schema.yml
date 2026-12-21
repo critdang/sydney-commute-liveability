@@ -1,0 +1,20 @@
+version: 2
+
+models:
+  - name: mart_suburb_liveability
+    description: "Gold-layer suburb liveability, rent affordability, and delay-adjusted CBD commute mart."
+    columns:
+      - name: suburb_slug
+        tests:
+          - unique
+          - not_null
+      - name: median_rent_2br_unit
+        tests:
+          - not_null
+      - name: on_time_rate_pct
+        tests:
+          - not_null
+      - name: affordability_tier
+        tests:
+          - accepted_values:
+              values: ['Budget Friendly', 'Mid-Market Value', 'Premium Inner', 'Prestige Core']
