@@ -169,7 +169,10 @@ export function PipelineTab() {
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-900">
-            Live Supabase Pipeline Run Audit (`gold.pipeline_runs`)
+            Live Supabase Pipeline Run Audit{" "}
+            <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs font-semibold text-teal-800">
+              gold.pipeline_runs
+            </code>
           </h3>
           <span className="rounded-full bg-teal-50 border border-teal-200 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-teal-800">
             {loading ? "Syncing…" : `Source: ${data?.data_source ?? "supabase_live"}`}

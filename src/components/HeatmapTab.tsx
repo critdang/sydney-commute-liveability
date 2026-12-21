@@ -274,9 +274,9 @@ export function HeatmapTab() {
                       rx={6}
                     />
                     <text
-                      x={68}
-                      y={yGem + 16}
-                      fontSize="10"
+                      x={66}
+                      y={306}
+                      fontSize="9.5"
                       fontWeight="700"
                       fill="#0F766E"
                     >

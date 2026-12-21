@@ -363,7 +363,7 @@ export function RecommenderTab({ workplaces }: RecommenderTabProps) {
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
               <div className="text-[11px] font-medium text-slate-500">Weather Impact</div>
-              <div className="mt-1 text-sm font-bold text-slate-900 truncate">
+              <div className="mt-1 text-sm font-bold leading-snug text-slate-900">
                 {data.query_summary.weather_label}
               </div>
               <div className="text-[11px] text-slate-500">

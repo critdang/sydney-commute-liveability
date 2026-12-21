@@ -40,17 +40,16 @@ export default function SydneyMap({
       leafletRef.current = leaflet;
 
       const map = leaflet.map(containerRef.current, {
-        center: [-33.858, 151.145],
+        center: [-33.835, 151.115],
         zoom: 11,
         zoomControl: true,
         scrollWheelZoom: true,
       });
 
       leaflet
-        .tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-          attribution:
-            '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-          maxZoom: 18,
+        .tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+          maxZoom: 19,
         })
         .addTo(map);
 
