@@ -3,10 +3,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import {
+  ChevronDown,
   CloudRain,
   Clock,
   DollarSign,
   MapPin,
+  RotateCcw,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
@@ -19,10 +21,18 @@ import { LineBadge } from "./LineBadge";
 import { ShapWaterfall } from "./ShapWaterfall";
 import { WorkplaceSearchCombobox } from "./WorkplaceSearchCombobox";
 
+const PRIORITY_PRESETS = [
+  { id: "balanced", label: "Balanced (All)", short: "All equal", w: [25, 25, 25, 25] as const },
+  { id: "budget", label: "Save Money", short: "Budget first", w: [45, 25, 15, 15] as const },
+  { id: "commute", label: "Fastest Commute", short: "Speed first", w: [20, 45, 20, 15] as const },
+  { id: "reliability", label: "Most Reliable", short: "On-time first", w: [15, 25, 45, 15] as const },
+  { id: "liveability", label: "Best Lifestyle", short: "Liveability first", w: [15, 20, 20, 45] as const },
+];
+
 const SydneyMap = dynamic(() => import("./SydneyMap"), {
   ssr: false,
   loading: () => (
-    <div className="flex h-[430px] lg:h-[470px] w-full items-center justify-center rounded-2xl border border-slate-200 bg-slate-100 text-sm text-slate-500">
+    <div className="flex h-[480px] lg:h-[540px] w-full items-center justify-center rounded-2xl border border-slate-200 bg-slate-100 text-sm text-slate-500">
       Loading interactive Greater Sydney map…
     </div>
   ),
@@ -40,10 +50,11 @@ export function RecommenderTab({ workplaces }: RecommenderTabProps) {
   const [bedrooms, setBedrooms] = useState<number>(2);
   const [departureHour, setDepartureHour] = useState<number>(8);
   const [weatherScenario, setWeatherScenario] = useState<"clear" | "rain" | "heavy_rain" | "storm">("clear");
-  const [wBudget, setWBudget] = useState<number>(32);
-  const [wCommute, setWCommute] = useState<number>(30);
-  const [wReliability, setWReliability] = useState<number>(20);
-  const [wLiveability, setWLiveability] = useState<number>(18);
+  const [wBudget, setWBudget] = useState<number>(25);
+  const [wCommute, setWCommute] = useState<number>(25);
+  const [wReliability, setWReliability] = useState<number>(25);
+  const [wLiveability, setWLiveability] = useState<number>(25);
+  const [showCustomWeights, setShowCustomWeights] = useState<boolean>(false);
 
   const [data, setData] = useState<RecommendResponse | null>(null);
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
@@ -306,35 +317,119 @@ export function RecommenderTab({ workplaces }: RecommenderTabProps) {
             </div>
           </div>
 
-          {/* Priority Weights */}
-          <div className="space-y-3 border-t border-slate-100 pt-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-700">Priority Weights</span>
-              <span className="text-[11px] text-slate-400">Auto-normalized</span>
-            </div>
-            {[
-              { label: "Budget Fit", val: wBudget, set: setWBudget },
-              { label: "Commute Speed", val: wCommute, set: setWCommute },
-              { label: "Rail Reliability", val: wReliability, set: setWReliability },
-              { label: "Liveability & Safety", val: wLiveability, set: setWLiveability },
-            ].map((item) => (
-              <div key={item.label} className="space-y-1">
-                <div className="flex justify-between text-xs">
-                  <span className="text-slate-600">{item.label}</span>
-                  <span className="font-mono font-semibold text-slate-800 tabular-nums">{item.val}%</span>
+          {/* Priority Weights — Balanced (All) by default with 1-click presets */}
+          {(() => {
+            const activePreset = PRIORITY_PRESETS.find(
+              (p) =>
+                p.w[0] === wBudget &&
+                p.w[1] === wCommute &&
+                p.w[2] === wReliability &&
+                p.w[3] === wLiveability
+            );
+            const totalW = wBudget + wCommute + wReliability + wLiveability || 1;
+            const norm = (v: number) => Math.round((v / totalW) * 100);
+            return (
+              <div className="space-y-3 border-t border-slate-100 pt-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-700">Priorities</span>
+                  <span className="rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-800">
+                    {activePreset ? `${activePreset.label} · ${activePreset.short}` : "Custom weights"}
+                  </span>
                 </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  step={2}
-                  value={item.val}
-                  onChange={(e) => item.set(Number(e.target.value))}
-                  className="sydney-slider h-1.5 w-full cursor-pointer"
-                />
+
+                {/* 1-click Lifestyle Presets */}
+                <div className="flex flex-wrap gap-1.5">
+                  {PRIORITY_PRESETS.map((preset) => {
+                    const isActive = activePreset?.id === preset.id;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => {
+                          setWBudget(preset.w[0]);
+                          setWCommute(preset.w[1]);
+                          setWReliability(preset.w[2]);
+                          setWLiveability(preset.w[3]);
+                        }}
+                        className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                          isActive
+                            ? "border-teal-600 bg-teal-600 text-white shadow-xs"
+                            : "border-slate-200 bg-white text-slate-600 hover:border-teal-300 hover:text-teal-700"
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Collapsible Custom Sliders */}
+                <div className="pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowCustomWeights((prev) => !prev)}
+                    className="flex w-full items-center justify-between rounded-lg border border-slate-200/80 bg-slate-50 px-2.5 py-1.5 text-[11px] font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-800"
+                    aria-expanded={showCustomWeights}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <SlidersHorizontal className="h-3 w-3 text-slate-400" />
+                      Customize weights (optional)
+                    </span>
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                        showCustomWeights ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+
+                  {showCustomWeights && (
+                    <div className="mt-2.5 space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3">
+                      {[
+                        { label: "Budget Fit", val: wBudget, set: setWBudget },
+                        { label: "Commute Speed", val: wCommute, set: setWCommute },
+                        { label: "Rail Reliability", val: wReliability, set: setWReliability },
+                        { label: "Liveability & Safety", val: wLiveability, set: setWLiveability },
+                      ].map((item) => (
+                        <div key={item.label} className="space-y-1">
+                          <div className="flex justify-between text-xs">
+                            <span className="text-slate-600">{item.label}</span>
+                            <span className="font-mono font-semibold text-slate-800 tabular-nums">
+                              {norm(item.val)}%
+                            </span>
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={100}
+                            step={5}
+                            value={item.val}
+                            onChange={(e) => item.set(Number(e.target.value))}
+                            className="sydney-slider h-1.5 w-full cursor-pointer"
+                          />
+                        </div>
+                      ))}
+
+                      {activePreset?.id !== "balanced" && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setWBudget(25);
+                            setWCommute(25);
+                            setWReliability(25);
+                            setWLiveability(25);
+                          }}
+                          className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-teal-700 hover:text-teal-900"
+                        >
+                          <RotateCcw className="h-3 w-3" />
+                          Reset to Balanced (25% each)
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
-            ))}
-          </div>
+            );
+          })()}
         </div>
 
         {/* Summary KPI Strip */}
