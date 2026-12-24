@@ -2,9 +2,14 @@ export interface Workplace {
   workplace_id: string;
   workplace_name: string;
   hub_station: string;
+  postcode?: string;
+  region?: string;
   lat: number;
   lng: number;
   sector_focus: string;
+  lines?: string[];
+  is_featured?: boolean;
+  is_precomputed?: boolean;
 }
 
 export interface TransitLine {

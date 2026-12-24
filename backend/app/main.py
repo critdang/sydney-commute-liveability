@@ -20,6 +20,11 @@ from backend.app.live_stream import get_live_stream_snapshot
 from backend.app.scoring_engine import score_and_recommend_suburbs
 from backend.app.shap_inference import get_model_artifact, predict_transit_delay
 from backend.app.supabase_client import fetch_view
+from backend.app.workplace_directory import (
+    build_unified_workplace_catalog,
+    compute_dynamic_commutes,
+    search_workplaces,
+)
 
 MANIFEST_PATH = Path(__file__).resolve().parent / "model_artifacts" / "gdrive_lake_manifest.json"
 
@@ -138,10 +143,12 @@ async def health() -> dict[str, Any]:
 
 @app.get("/api/py/bootstrap")
 async def bootstrap() -> dict[str, Any]:
-    workplaces, src_wp = await fetch_view("v_workplaces")
+    db_workplaces, src_wp = await fetch_view("v_workplaces")
+    suburbs, _ = await fetch_view("v_suburbs")
     lines, _ = await fetch_view("v_transit_lines")
     weather = await _fetch_live_sydney_weather()
     artifact = get_model_artifact()
+    workplaces = build_unified_workplace_catalog(db_workplaces, suburbs)
     return {
         "data_source": src_wp,
         "workplaces": workplaces,
@@ -154,6 +161,23 @@ async def bootstrap() -> dict[str, Any]:
             "classifier_metrics": artifact["classifier"]["metrics"],
             "feature_importances": artifact["regressor"]["feature_importances"],
         },
+    }
+
+
+@app.get("/api/py/workplaces/search")
+async def search_sydney_workplaces(
+    q: str = Query(default="", description="Search any Greater Sydney suburb, hub, station, or postcode"),
+    limit: int = Query(default=25, ge=1, le=100),
+) -> dict[str, Any]:
+    db_workplaces, src = await fetch_view("v_workplaces")
+    suburbs, _ = await fetch_view("v_suburbs")
+    catalog = build_unified_workplace_catalog(db_workplaces, suburbs)
+    matches = search_workplaces(catalog, query=q, limit=limit)
+    return {
+        "data_source": src,
+        "query": q,
+        "total_catalog_count": len(catalog),
+        "results": matches,
     }
 
 
@@ -172,18 +196,28 @@ async def stream_pulse() -> dict[str, Any]:
 @app.post("/api/py/recommend")
 async def recommend_suburbs(req: RecommendRequest) -> dict[str, Any]:
     suburbs, src_sub = await fetch_view("v_suburbs")
-    workplaces, _ = await fetch_view("v_workplaces")
+    db_workplaces, _ = await fetch_view("v_workplaces")
     lines, _ = await fetch_view("v_transit_lines")
-    commutes, _ = await fetch_view(
-        "v_suburb_workplace_commutes",
-        query_params={"workplace_id": f"eq.{req.workplace_id}"},
-    )
+    lines_by_code = {l["line_code"]: l for l in lines}
 
-    workplace = next((w for w in workplaces if w["workplace_id"] == req.workplace_id), None)
+    catalog = build_unified_workplace_catalog(db_workplaces, suburbs)
+    workplace = next((w for w in catalog if w["workplace_id"] == req.workplace_id), None)
     if not workplace:
         raise HTTPException(status_code=404, detail=f"Unknown workplace_id: {req.workplace_id}")
 
-    lines_by_code = {l["line_code"]: l for l in lines}
+    commutes: list[dict[str, Any]] = []
+    if workplace.get("is_precomputed"):
+        commutes, _ = await fetch_view(
+            "v_suburb_workplace_commutes",
+            query_params={"workplace_id": f"eq.{req.workplace_id}"},
+        )
+    if not commutes:
+        commutes = compute_dynamic_commutes(
+            suburbs=suburbs,
+            lines_by_code=lines_by_code,
+            workplace=workplace,
+        )
+
     result = score_and_recommend_suburbs(
         suburbs=suburbs,
         commutes=commutes,

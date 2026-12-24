@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import {
-  Building2,
   CloudRain,
   Clock,
   DollarSign,
@@ -18,6 +17,7 @@ import { fetchRecommendations } from "@/lib/api";
 import type { RecommendResponse, ScoredSuburb, Workplace } from "@/lib/types";
 import { LineBadge } from "./LineBadge";
 import { ShapWaterfall } from "./ShapWaterfall";
+import { WorkplaceSearchCombobox } from "./WorkplaceSearchCombobox";
 
 const SydneyMap = dynamic(() => import("./SydneyMap"), {
   ssr: false,
@@ -215,33 +215,22 @@ export function RecommenderTab({ workplaces }: RecommenderTabProps) {
             )}
           </div>
 
-          {/* Workplace Hub */}
-          <div className="space-y-1.5">
-            <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-              <Building2 className="h-3.5 w-3.5 text-slate-500" />
-              Workplace Employment Hub
-            </label>
-            <select
-              value={workplaceId}
-              onChange={(e) => setWorkplaceId(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-900 focus:border-teal-500 focus:bg-white focus:outline-hidden"
-            >
-              {(workplaces.length > 0
+          {/* Searchable All-Sydney Workplace Hub */}
+          <WorkplaceSearchCombobox
+            workplaces={
+              workplaces.length > 0
                 ? workplaces
                 : [
-                    { workplace_id: "barangaroo", workplace_name: "Barangaroo", hub_station: "Barangaroo Metro", lat: -33.8617, lng: 151.2017, sector_focus: "" },
-                    { workplace_id: "sydney-cbd", workplace_name: "Sydney CBD (Wynyard / Town Hall)", hub_station: "Town Hall", lat: -33.8688, lng: 151.2093, sector_focus: "" },
-                    { workplace_id: "macquarie-park", workplace_name: "Macquarie Park", hub_station: "Macquarie Park Metro", lat: -33.7782, lng: 151.1246, sector_focus: "" },
-                    { workplace_id: "north-sydney", workplace_name: "North Sydney", hub_station: "Victoria Cross Metro", lat: -33.839, lng: 151.2072, sector_focus: "" },
-                    { workplace_id: "parramatta", workplace_name: "Parramatta CBD", hub_station: "Parramatta Station", lat: -33.815, lng: 151.0011, sector_focus: "" },
+                    { workplace_id: "barangaroo", workplace_name: "Barangaroo", hub_station: "Barangaroo Metro / Wynyard", postcode: "2000", region: "Inner City", lat: -33.8617, lng: 151.2017, sector_focus: "", lines: ["M1", "T1", "T2", "T4", "T8", "T9"] },
+                    { workplace_id: "sydney-cbd", workplace_name: "Sydney CBD (Wynyard / Town Hall)", hub_station: "Town Hall / Martin Place", postcode: "2000", region: "Inner City", lat: -33.8688, lng: 151.2093, sector_focus: "", lines: ["M1", "T1", "T2", "T4", "T8", "T9"] },
+                    { workplace_id: "parramatta", workplace_name: "Parramatta CBD", hub_station: "Parramatta Station", postcode: "2150", region: "Western Sydney", lat: -33.815, lng: 151.0011, sector_focus: "", lines: ["T1", "T5"] },
+                    { workplace_id: "liverpool", workplace_name: "Liverpool", hub_station: "Liverpool Interchange", postcode: "2170", region: "South West", lat: -33.9249, lng: 150.9255, sector_focus: "", lines: ["T2", "T3", "T5"] },
+                    { workplace_id: "cabramatta", workplace_name: "Cabramatta", hub_station: "Cabramatta Station", postcode: "2166", region: "South West", lat: -33.8944, lng: 150.9372, sector_focus: "", lines: ["T2", "T3", "T5"] },
                   ]
-              ).map((w) => (
-                <option key={w.workplace_id} value={w.workplace_id}>
-                  {w.workplace_name}
-                </option>
-              ))}
-            </select>
-          </div>
+            }
+            value={workplaceId}
+            onChange={setWorkplaceId}
+          />
 
           {/* Dwelling & Weather */}
           <div className="grid grid-cols-2 gap-3">
