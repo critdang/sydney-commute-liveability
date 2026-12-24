@@ -51,3 +51,8 @@ body {
 input[type="range"].sydney-slider {
   accent-color: #0d9488;
 }
+
+/* Soften OSM streets layer so colored markers & commute lines stay easy to read */
+.sydney-osm-soft {
+  filter: saturate(0.45) contrast(0.92) brightness(1.04);
+}
