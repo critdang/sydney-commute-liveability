@@ -51,7 +51,7 @@ export function WorkplaceSearchCombobox({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) {
-      return workplaces.slice(0, 40);
+      return workplaces.slice(0, 80);
     }
     const scored: { rank: number; item: Workplace }[] = [];
     for (const w of workplaces) {
@@ -76,7 +76,7 @@ export function WorkplaceSearchCombobox({
         (a.item.is_featured ? 0 : 1) - (b.item.is_featured ? 0 : 1) ||
         a.item.workplace_name.localeCompare(b.item.workplace_name)
     );
-    return scored.slice(0, 30).map((s) => s.item);
+    return scored.slice(0, 80).map((s) => s.item);
   }, [workplaces, query]);
 
   useEffect(() => {
@@ -227,6 +227,11 @@ export function WorkplaceSearchCombobox({
                   </button>
                 );
               })
+            )}
+            {filtered.length > 0 && (
+              <div className="mt-1 border-t border-slate-100 px-2.5 py-1.5 text-center text-[10px] font-medium text-slate-400">
+                Showing {filtered.length} of {workplaces.length.toLocaleString()} Greater Sydney suburbs — type name or postcode to filter
+              </div>
             )}
           </div>
         )}

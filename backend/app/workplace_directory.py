@@ -10,11 +10,29 @@ from all 56 scored suburbs using live line telemetry from Supabase.
 
 from __future__ import annotations
 
+import json
 import math
+from pathlib import Path
 from typing import Any
 
+ALL_SYDNEY_SUBURBS_PATH = Path(__file__).resolve().parent / "model_artifacts" / "sydney_all_suburbs.json"
+_ALL_SYDNEY_CACHE: list[dict[str, Any]] | None = None
+
+
+def _load_all_sydney_suburbs() -> list[dict[str, Any]]:
+    global _ALL_SYDNEY_CACHE
+    if _ALL_SYDNEY_CACHE is None:
+        if ALL_SYDNEY_SUBURBS_PATH.exists():
+            try:
+                _ALL_SYDNEY_CACHE = json.loads(ALL_SYDNEY_SUBURBS_PATH.read_text(encoding="utf-8"))
+            except Exception:
+                _ALL_SYDNEY_CACHE = []
+        else:
+            _ALL_SYDNEY_CACHE = []
+    return _ALL_SYDNEY_CACHE
+
 # Curated Greater Sydney employment hubs, town centres, industrial parks, hospitals & universities.
-# Merged dynamically with all 56 Supabase suburbs so every area is searchable.
+# Merged dynamically with all 56 Supabase suburbs and all 825 Greater Sydney suburbs from sydney_all_suburbs.json.
 EXTRA_SYDNEY_HUBS: list[dict[str, Any]] = [
     # South West & Western Sydney
     {"workplace_id": "cabramatta", "workplace_name": "Cabramatta", "hub_station": "Cabramatta Station", "postcode": "2166", "region": "South West", "lat": -33.8944, "lng": 150.9372, "sector_focus": "Retail, Food & South-West Hub", "lines": ["T2", "T3", "T5"], "is_featured": False},
@@ -129,6 +147,15 @@ def build_unified_workplace_catalog(
                 "lng": float(s["lng"]),
                 "sector_focus": s.get("highlight_tag", "Sydney Suburb"),
                 "lines": lines,
+                "is_featured": wid in FEATURED_IDS,
+                "is_precomputed": False,
+            }
+
+    for ext in _load_all_sydney_suburbs():
+        wid = ext["workplace_id"]
+        if wid not in catalog:
+            catalog[wid] = {
+                **ext,
                 "is_featured": wid in FEATURED_IDS,
                 "is_precomputed": False,
             }
